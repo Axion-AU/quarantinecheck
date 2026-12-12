@@ -1,0 +1,175 @@
+# QuarantineCheck
+
+**Prove a test is flaky. Quarantine it with an owner and an expiry. Block merges only on real failures.**
+
+QuarantineCheck is a GitHub Action (plus a dependency-free Python CLI) that
+reads the JUnit XML your CI already produces. A test is only called *flaky*
+when it has both passed and failed **on the same commit** — evidence, not a
+statistical guess. Quarantined tests keep running; only their failures stop
+blocking. Every quarantine entry requires an **owner, a reason, and an expiry
+date**, and an expired quarantine fails the build loudly instead of silently
+hiding a test forever.
+
+No server, no account, no upload: your test data never leaves your CI.
+
+**Free for everyone.** QuarantineCheck is MIT-licensed and free for public,
+private and commercial use alike — every feature, no key, no metering, no
+artificial limitations. Optional paid support is available (see
+[Support](#support-optional)); it buys help and funds development, never
+functionality you are otherwise denied.
+
+## Quick start
+
+Produce JUnit XML (most runners can), keep the results of each attempt, then:
+
+```yaml
+- uses: Axion-AU/quarantinecheck@v1
+  with:
+    runs: |
+      ${{ github.sha }}:attempt-1:test-results/attempt-1.xml
+      ${{ github.sha }}:attempt-2:test-results/attempt-2.xml
+    manifest: quarantine.json
+```
+
+Or, for a single run's results:
+
+```yaml
+- uses: Axion-AU/quarantinecheck@v1
+  with:
+    junit-paths: |
+      test-results/**/*.xml
+    manifest: quarantine.json
+```
+
+`quarantine.json`, committed to your repo:
+
+```json
+{
+  "quarantine": [
+    {
+      "test": "suite::flaky_login",
+      "owner": "web-team",
+      "reason": "Race in session fixture, tracked in #123",
+      "expires": "2027-01-31"
+    }
+  ]
+}
+```
+
+The job summary shows proven flakes, blocking vs suppressed failures,
+quarantine problems, entries expiring within 14 days, and removal candidates
+(quarantined tests with no failures in the runs provided).
+
+### Producing JUnit XML
+
+| Runner | Command |
+|---|---|
+| pytest | `pytest --junitxml=test-results/pytest.xml` |
+| Playwright | `PLAYWRIGHT_JUNIT_OUTPUT_NAME=test-results/playwright.xml npx playwright test --reporter=junit` |
+| Vitest | `npx vitest run --reporter=junit --outputFile=test-results/vitest.xml` |
+| Jest | `npx jest --ci --reporters=default --reporters=jest-junit` |
+| Go | `go test -json ./... \| go-junit-report > test-results/go.xml` |
+
+To *prove* flakiness you need at least two outcomes for the same commit —
+e.g. a retry step, a rerun of failed jobs, or a nightly job feeding several
+runs into `runs:`. A single run can still enforce quarantine and expiry.
+
+## Inputs and outputs
+
+| Input | Default | Meaning |
+|---|---|---|
+| `junit-paths` | — | JUnit XML paths/globs, one per line (tagged with the current SHA) |
+| `runs` | — | `sha:run-id:path` lines, for multi-attempt evidence |
+| `manifest` | `quarantine.json` | Quarantine manifest path |
+| `fail-on` | `blocking` | `blocking`, `any-flake`, or `never` |
+| `supporter-key` | — | Optional supporter key (paid-support entitlement only; never required, never gates anything) |
+| `private` | `false` | Deprecated, ignored — private/commercial use is free (MIT) |
+| `licence-key` | — | Deprecated alias for `supporter-key` |
+| `summary` | `true` | Append the Markdown summary to the job summary |
+
+Outputs: `flakes`, `blocking`, `suppressed`, `quarantine-problems`,
+`summary-path` (a Markdown file you can post as a PR comment — see below).
+
+Exit codes: `0` pass, `2` blocking failures / quarantine problems /
+(any-flake mode) proven flakes, `3` usage error (e.g. no test records found).
+Exit codes never depend on a supporter key: a missing, expired or invalid
+key changes nothing.
+
+## PR comments
+
+The summary is written to the job summary automatically. Posting it as a PR
+comment is deliberately **not** built in: it needs `pull-requests: write`
+permission, which many teams rightly restrict. If you want it, add a step
+that posts `summary-path` with your own token policy, e.g. using
+`gh pr comment "$PR" --body-file "$SUMMARY"` in a `pull_request` workflow
+with `permissions: pull-requests: write`. Fork PRs get a read-only token, so
+comment posting from forks needs a separate `workflow_run` design — review
+the security implications before doing that.
+
+## CLI
+
+```bash
+python3 quarantinecheck.py \
+  --run aaa:1:fixtures/run1.xml --run aaa:2:fixtures/run2.xml \
+  --manifest quarantine.json --summary-out summary.md
+./demo.sh   # five scenarios with exit codes
+python3 -m unittest discover -s tests
+```
+
+Python 3.9+, standard library only.
+
+## Support (optional)
+
+**The software is free.** QuarantineCheck is MIT-licensed for public,
+private and commercial use, with the full feature set, no key required, no
+per-committer/per-test/per-repo metering, and no vendor lock-in: fork it,
+vendor it, or stop using it whenever you like. You never need to pay to use
+it, and nothing stops working if you don't.
+
+If it saves your team reruns and you'd like help — or simply want to fund
+its development — optional **supporter/commercial support** is available
+per organisation (covering every repo in that organisation):
+
+- **A$29/month**, or **A$290/year** (two months free), cancel any time; or
+- **A$790 one-off lifetime supporter** — roughly 2.7 years of the annual
+  plan, for teams that prefer a single purchase over a subscription.
+  "Lifetime" means for as long as QuarantineCheck is maintained; it is not
+  unlimited consultancy (see scope below), and it is never needed to keep
+  using the software, which stays free either way.
+
+What support adds (genuine help, not unlocked features):
+
+- priority triage of your issues and questions ahead of the public queue;
+- hands-on help wiring up JUnit output, retries and quarantine manifests
+  for your stack, and reviewing your flake/quarantine setup;
+- a direct say in the roadmap, and advance notice of changes that might
+  affect your workflows (all releases remain free and MIT for everyone).
+
+Supporters receive a supporter key as proof of entitlement when asking for
+help. You do **not** need to put it in CI. If you optionally pass it via the
+`supporter-key` input, the summary merely notes the entitlement status; a
+missing, expired or invalid key never blocks, degrades or meters the tool.
+
+Earlier drafts described a paid licence for private use with a
+`private: true` gate. That gate has been removed as inconsistent with the
+MIT licence and with how we want to do business. The `private` and
+`licence-key` inputs (and CLI `--private` / `--licence-key` flags) are still
+accepted so existing workflows keep working, but they are deprecated,
+ignored as gates, and can simply be deleted.
+
+Hosted flaky-test platforms charge roughly US$20/committer/month or
+US$99+/month by test volume and require uploading your test data.
+QuarantineCheck uploads nothing, is free to use, and support — if you want
+it — is flat per organisation.
+
+## What it doesn't do
+
+- It doesn't retry tests, skip quarantined tests, or fix flakes.
+- It doesn't do statistical flake scoring across different commits — a
+  fail-then-pass across commits is treated as a real change, not a flake.
+- It doesn't post PR comments or open issues (see above).
+- History is whatever runs you feed it; there is no hosted ledger.
+
+## Licence
+
+MIT © Axion Ventures. See [LICENSE](LICENSE).

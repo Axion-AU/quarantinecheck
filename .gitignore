@@ -1,0 +1,8 @@
+__pycache__/
+*.pyc
+.venv/
+quarantinecheck-ledger.json
+*.supporter-key
+supporter-seed.hex
+*.licence
+licence-seed.hex

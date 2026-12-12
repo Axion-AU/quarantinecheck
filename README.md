@@ -1,12 +1,14 @@
 # QuarantineCheck
 
-**Prove a test is flaky. Quarantine it with an owner and an expiry. Block merges only on real failures.**
+**Identify flaky tests and review temporary, owned exceptions.**
 
 QuarantineCheck is a GitHub Action (plus a dependency-free Python CLI) that
 reads the JUnit XML your CI already produces. A test is only called *flaky*
 when it has both passed and failed **on the same commit** — evidence, not a
-statistical guess. Quarantined tests keep running; only their failures stop
-blocking. Every quarantine entry requires an **owner, a reason, and an expiry
+statistical guess. Keep your normal test job required. The default check uses
+the latest supplied outcome per test, and a valid quarantine entry can
+suppress a reported failure even when no flake was proven. Every quarantine
+entry requires an **owner, a reason, and an expiry
 date**, and an expired quarantine fails the build loudly instead of silently
 hiding a test forever.
 
@@ -20,10 +22,12 @@ functionality you are otherwise denied.
 
 ## Quick start
 
-Produce JUnit XML (most runners can), keep the results of each attempt, then:
+Produce JUnit XML (most runners can), keep the results of each attempt, then
+add this reporting step. Do not replace your required test job or neutralise
+the test runner's exit status. Set `if: always()` to report after a failed test step.
 
 ```yaml
-- uses: Axion-AU/quarantinecheck@v1
+- uses: Axion-AU/quarantinecheck@fec0bbbd20ee45a786a16811a260cab84fd5c7f3
   with:
     runs: |
       ${{ github.sha }}:attempt-1:test-results/attempt-1.xml
@@ -34,7 +38,7 @@ Produce JUnit XML (most runners can), keep the results of each attempt, then:
 Or, for a single run's results:
 
 ```yaml
-- uses: Axion-AU/quarantinecheck@v1
+- uses: Axion-AU/quarantinecheck@fec0bbbd20ee45a786a16811a260cab84fd5c7f3
   with:
     junit-paths: |
       test-results/**/*.xml
@@ -72,7 +76,7 @@ quarantine problems, entries expiring within 14 days, and removal candidates
 
 To *prove* flakiness you need at least two outcomes for the same commit —
 e.g. a retry step, a rerun of failed jobs, or a nightly job feeding several
-runs into `runs:`. A single run can still enforce quarantine and expiry.
+runs into `runs:`. A single run can report the latest result and manifest expiry, but it cannot prove flakiness.
 
 ## Inputs and outputs
 

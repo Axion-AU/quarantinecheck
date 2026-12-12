@@ -1,0 +1,1 @@
+<?xml version="1.0"?><testsuite name="s"><testcase classname="suite" name="stable"></testcase><testcase classname="suite" name="flaky_login"></testcase><testcase classname="suite" name="real_bug"><failure message="boom"/></testcase></testsuite>

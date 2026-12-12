@@ -1,0 +1,26 @@
+# Example: retry once, keep both attempts' JUnit XML, let QuarantineCheck
+# decide whether a failure is a proven flake or a real regression.
+name: tests
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run tests (attempt 1)
+        run: |
+          mkdir -p test-results
+          pytest --junitxml=test-results/attempt-1.xml || true
+      - name: Retry (attempt 2, same commit — this is the flake evidence)
+        run: pytest --junitxml=test-results/attempt-2.xml || true
+      - uses: Axion-AU/quarantinecheck@v1
+        with:
+          runs: |
+            ${{ github.sha }}:attempt-1:test-results/attempt-1.xml
+            ${{ github.sha }}:attempt-2:test-results/attempt-2.xml
+          manifest: quarantine.json
+          # Free (MIT) for private/commercial repos too -- no key needed.
+          # Optional supporter-key only proves paid-support entitlement and
+          # never gates functionality; you do not need it in CI.

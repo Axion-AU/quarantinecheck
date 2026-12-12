@@ -1,0 +1,114 @@
+name: QuarantineCheck
+description: >-
+  Prove which tests are flaky (pass + fail on the same commit), quarantine
+  them with an owner, reason and expiry, and block merges only on real
+  failures. Runs entirely in your CI — no test data is uploaded.
+author: Axion Ventures
+branding:
+  icon: shield
+  color: green
+
+inputs:
+  junit-paths:
+    description: >-
+      JUnit XML paths or globs, one per line. Files are tagged with the
+      current commit SHA. For multi-run / retry evidence use `runs` instead.
+    required: false
+    default: ""
+  runs:
+    description: >-
+      Explicit runs, one per line as sha:run-id:path-to-junit.xml.
+      Use this when feeding several attempts/reruns of the same commit,
+      which is what proves a test is flaky rather than broken.
+    required: false
+    default: ""
+  manifest:
+    description: Path to the quarantine manifest JSON.
+    required: false
+    default: quarantine.json
+  fail-on:
+    description: "blocking (default), any-flake, or never"
+    required: false
+    default: blocking
+  supporter-key:
+    description: >-
+      Optional supporter key proving entitlement to paid support. Never
+      required: QuarantineCheck is free (MIT) for public, private and
+      commercial use, and a missing/expired/invalid key never affects
+      functionality or the exit code. You do not need to put this in CI.
+    required: false
+    default: ""
+  private:
+    description: >-
+      Deprecated and ignored, accepted for backward compatibility.
+      Private/commercial use is free (MIT); no key is required.
+    required: false
+    default: "false"
+  licence-key:
+    description: >-
+      Deprecated alias for supporter-key. Never required and never gates
+      functionality.
+    required: false
+    default: ""
+  summary:
+    description: Append the Markdown summary to the job summary.
+    required: false
+    default: "true"
+
+outputs:
+  flakes:
+    description: Number of proven flaky tests
+    value: ${{ steps.quarantinecheck.outputs.flakes }}
+  blocking:
+    description: Number of blocking (non-quarantined) failures
+    value: ${{ steps.quarantinecheck.outputs.blocking }}
+  suppressed:
+    description: Number of failures suppressed by quarantine
+    value: ${{ steps.quarantinecheck.outputs.suppressed }}
+  quarantine-problems:
+    description: Number of quarantine manifest problems (expired/missing fields)
+    value: ${{ steps.quarantinecheck.outputs.quarantine-problems }}
+  summary-path:
+    description: Path to the Markdown summary file (usable as a PR comment body)
+    value: ${{ steps.quarantinecheck.outputs.summary-path }}
+
+runs:
+  using: composite
+  steps:
+    - id: quarantinecheck
+      shell: bash
+      env:
+        QC_JUNIT_PATHS: ${{ inputs.junit-paths }}
+        QC_RUNS: ${{ inputs.runs }}
+        QC_MANIFEST: ${{ inputs.manifest }}
+        QC_FAIL_ON: ${{ inputs.fail-on }}
+        QC_PRIVATE: ${{ inputs.private }}
+        QC_SUPPORTER_KEY: ${{ inputs.supporter-key }}
+        QC_LEGACY_LICENCE_KEY: ${{ inputs.licence-key }}
+        QC_SUMMARY: ${{ inputs.summary }}
+      run: |
+        set -uo pipefail
+        args=()
+        while IFS= read -r line; do
+          [ -n "$line" ] && args+=(--junit "$line")
+        done <<< "$QC_JUNIT_PATHS"
+        while IFS= read -r line; do
+          [ -n "$line" ] && args+=(--run "$line")
+        done <<< "$QC_RUNS"
+        [ -f "$QC_MANIFEST" ] && args+=(--manifest "$QC_MANIFEST")
+        args+=(--fail-on "$QC_FAIL_ON")
+        # Deprecated inputs are accepted but never gate anything.
+        if [ "$QC_PRIVATE" = "true" ]; then
+          echo "::notice::QuarantineCheck 'private' input is deprecated and ignored: private/commercial use is free (MIT), no key required."
+        fi
+        supporter_key="${QC_SUPPORTER_KEY:-$QC_LEGACY_LICENCE_KEY}"
+        [ -n "$supporter_key" ] && args+=(--supporter-key "$supporter_key")
+        summary_path="${RUNNER_TEMP:-/tmp}/quarantinecheck-summary.md"
+        args+=(--summary-out "$summary_path" --outputs-out "$GITHUB_OUTPUT")
+        echo "summary-path=$summary_path" >> "$GITHUB_OUTPUT"
+        python3 "$GITHUB_ACTION_PATH/quarantinecheck.py" "${args[@]}"
+        code=$?
+        if [ "$QC_SUMMARY" = "true" ] && [ -f "$summary_path" ]; then
+          cat "$summary_path" >> "$GITHUB_STEP_SUMMARY"
+        fi
+        exit $code

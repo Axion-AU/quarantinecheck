@@ -242,6 +242,39 @@ class TestNoLicenceGate(unittest.TestCase):
     def test_no_key_at_all_passes(self):
         self.assertEqual(self.run_cli([]), 0)
 
+class TestRetryElements(unittest.TestCase):
+    """Surefire / Gradle Test Retry style <rerun*>/<flaky*> children record
+    earlier failed attempts of the same test in the same run."""
+    def setUp(self):
+        self.recs = parse_junit(FIX / "rerun.xml", "ccc", "1")
+
+    def statuses(self, test):
+        return [r["status"] for r in self.recs if r["test"] == test]
+
+    def test_retry_elements_add_prior_failures_before_final_outcome(self):
+        self.assertEqual(self.statuses("retry::stable"), ["pass"])
+        self.assertEqual(self.statuses("retry::flaky_failure"), ["fail", "pass"])
+        self.assertEqual(self.statuses("retry::flaky_error"), ["fail", "fail", "pass"])
+        self.assertEqual(self.statuses("retry::rerun_failure_then_pass"), ["fail", "pass"])
+        self.assertEqual(self.statuses("retry::always_fails"), ["fail", "fail"])
+        self.assertEqual(self.statuses("retry::always_errors"), ["fail", "fail"])
+        self.assertEqual(self.statuses("retry::skipped"), ["skip"])
+        self.assertTrue(all(r["sha"] == "ccc" and r["run"] == "1" for r in self.recs))
+
+    def test_same_run_retry_pass_is_flake_but_retry_fail_is_not(self):
+        flakes = detect(self.recs)
+        self.assertEqual(sorted(flakes), ["retry::flaky_error", "retry::flaky_failure",
+                                          "retry::rerun_failure_then_pass"])
+        self.assertEqual(flakes["retry::flaky_failure"]["same_sha_flakes"], ["ccc"])
+
+    def test_final_outcome_decides_blocking(self):
+        res = evaluate(self.recs, {}, today="2026-12-12")
+        self.assertEqual(res["blocking_failures"],
+                         ["retry::always_errors", "retry::always_fails"])
+
+    def test_standard_fixtures_unchanged(self):
+        self.assertEqual(len(records()), 9)
+
 
 if __name__ == "__main__":
     unittest.main()

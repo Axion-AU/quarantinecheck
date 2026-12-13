@@ -1,0 +1,25 @@
+<?xml version="1.0"?>
+<testsuite name="s">
+  <testcase classname="retry" name="stable"></testcase>
+  <testcase classname="retry" name="flaky_failure">
+    <flakyFailure message="boom" type="AssertionError"/>
+  </testcase>
+  <testcase classname="retry" name="flaky_error">
+    <flakyError message="boom" type="RuntimeError"/>
+    <flakyError message="boom again" type="RuntimeError"/>
+  </testcase>
+  <testcase classname="retry" name="rerun_failure_then_pass">
+    <rerunFailure message="boom" type="AssertionError"/>
+  </testcase>
+  <testcase classname="retry" name="always_fails">
+    <failure message="boom" type="AssertionError"/>
+    <rerunFailure message="boom" type="AssertionError"/>
+  </testcase>
+  <testcase classname="retry" name="always_errors">
+    <error message="boom" type="RuntimeError"/>
+    <rerunError message="boom" type="RuntimeError"/>
+  </testcase>
+  <testcase classname="retry" name="skipped">
+    <skipped/>
+  </testcase>
+</testsuite>

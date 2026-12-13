@@ -25,11 +25,20 @@ from xml.etree import ElementTree as ET
 
 # ---------------------------------------------------------------- JUnit core
 
+# Earlier failed attempts of a retried test within the same run (Maven
+# Surefire, Gradle Test Retry). Each one is a failure on the same commit;
+# the testcase's own <failure>/<error>/<skipped> still gives the final outcome.
+RETRY_FAILURE_TAGS = ("rerunFailure", "rerunError", "flakyFailure", "flakyError")
+
 def parse_junit(path, sha, run_id):
     root = ET.parse(path).getroot()
     out = []
     for tc in root.iter("testcase"):
         name = f"{tc.get('classname','')}::{tc.get('name','')}"
+        # Prior attempts come first so the final outcome stays the latest record.
+        for child in tc:
+            if child.tag in RETRY_FAILURE_TAGS:
+                out.append({"test": name, "sha": sha, "run": run_id, "status": "fail"})
         status = "pass"
         if tc.find("failure") is not None or tc.find("error") is not None:
             status = "fail"

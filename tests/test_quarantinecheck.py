@@ -78,14 +78,14 @@ class TestDetection(unittest.TestCase):
         self.assertEqual(res["quarantine_removal_candidates"], ["suite::stable"])
 
 class TestManifestValidation(unittest.TestCase):
-    def check_cli(self, manifest, *messages):
+    def check_cli(self, manifest, *messages, fixture="manifest-validation.xml"):
         with tempfile.TemporaryDirectory() as tmp:
             file = Path(tmp) / "quarantine.json"
             file.write_text(json.dumps(manifest))
             summary = Path(tmp) / "summary.md"
             result = subprocess.run([
                 sys.executable, str(ROOT / "quarantinecheck.py"),
-                "--run", f"aaa:1:{FIX / 'manifest-validation.xml'}",
+                "--run", f"aaa:1:{FIX / fixture}",
                 "--manifest", str(file), "--today", "2026-12-12",
                 "--summary-out", str(summary),
             ], capture_output=True, text=True)
@@ -99,6 +99,29 @@ class TestManifestValidation(unittest.TestCase):
 
     def entry(self, test="suite::case", expires="2027-01-01"):
         return {"test": test, "owner": "qa", "reason": "synthetic", "expires": expires}
+
+    def test_manifest_must_be_an_object(self):
+        for value in ([], "text", 42, None, False):
+            with self.subTest(value=value):
+                self.check_cli(value, "manifest must be a JSON object", fixture="passing.xml")
+
+    def test_cli_input_errors(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "bad.json"
+            path.write_text("{")
+            for option, value in (("--today", "2026-02-30"), ("--today", ""),
+                                  ("--manifest", str(path)),
+                                  ("--manifest", str(path.with_name("missing.json")))):
+                with self.subTest(option=option, value=value):
+                    result = subprocess.run([
+                        sys.executable, str(ROOT / "quarantinecheck.py"),
+                        "--run", f"aaa:1:{FIX / 'manifest-validation.xml'}",
+                        option, value,
+                    ], capture_output=True, text=True)
+                    self.assertEqual(result.returncode, 3, result.stdout + result.stderr)
+                    self.assertIn(option, result.stderr)
+                    self.assertNotIn("Traceback", result.stderr)
+                    self.assertEqual(result.stdout, "")
 
     def test_invalid_dates_remain_blocking(self):
         for expires in ("2026-13-40", "TBD", "invalid-but-before-today", 17, False):

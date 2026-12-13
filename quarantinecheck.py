@@ -64,6 +64,8 @@ def detect(records):
 
 def _index_quarantine(manifest):
     quarantine, duplicates, problems = {}, set(), []
+    if not isinstance(manifest, dict):
+        return quarantine, duplicates, ["manifest must be a JSON object"]
     entries = manifest.get("quarantine", [])
     if not isinstance(entries, list):
         return quarantine, duplicates, ["quarantine must be a list"]
@@ -381,7 +383,19 @@ def main(argv=None):
         print("QuarantineCheck: no test records found (check --run/--junit paths)",
               file=sys.stderr)
         return 3
-    manifest = json.loads(Path(a.manifest).read_text()) if a.manifest else {}
+    if a.today is not None:
+        try:
+            date.fromisoformat(a.today)
+        except ValueError:
+            print("QuarantineCheck: invalid --today (expected YYYY-MM-DD)", file=sys.stderr)
+            return 3
+    manifest = {}
+    if a.manifest is not None:
+        try:
+            manifest = json.loads(Path(a.manifest).read_text())
+        except (OSError, ValueError) as exc:
+            print(f"QuarantineCheck: invalid --manifest {a.manifest}: {exc}", file=sys.stderr)
+            return 3
     result = evaluate(records, manifest, today=a.today)
 
     if a.private:

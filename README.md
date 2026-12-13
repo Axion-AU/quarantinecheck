@@ -177,6 +177,11 @@ your setup, [enquire about optional paid support](https://axionventures.com.au/q
 - It doesn't post PR comments or open issues (see above).
 - History is whatever runs you feed it; there is no hosted ledger.
 
+## Contributions
+
+Outside engineers have merged changes into this repository after independent review. Who
+they are and what landed is listed at [axionventures.com.au/contributors](https://axionventures.com.au/contributors?utm_source=github&utm_medium=referral&utm_campaign=first-external-contributions).
+
 ## Licence
 
 MIT © Axion Ventures. See [LICENSE](LICENSE).

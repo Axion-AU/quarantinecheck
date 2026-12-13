@@ -1,4 +1,4 @@
-import base64, contextlib, hashlib, io, json, sys, unittest
+import base64, contextlib, hashlib, io, json, subprocess, sys, tempfile, unittest
 from pathlib import Path
 ROOT = Path(__file__).parent.parent
 sys.path.insert(0, str(ROOT))
@@ -76,6 +76,56 @@ class TestDetection(unittest.TestCase):
             {"test": "suite::real_bug", "owner": "e", "reason": "x", "expires": "2027-01-01"}]}
         res = evaluate(records(), manifest, today="2026-12-12")
         self.assertEqual(res["quarantine_removal_candidates"], ["suite::stable"])
+
+class TestManifestValidation(unittest.TestCase):
+    def check_cli(self, manifest, *messages):
+        with tempfile.TemporaryDirectory() as tmp:
+            file = Path(tmp) / "quarantine.json"
+            file.write_text(json.dumps(manifest))
+            summary = Path(tmp) / "summary.md"
+            result = subprocess.run([
+                sys.executable, str(ROOT / "quarantinecheck.py"),
+                "--run", f"aaa:1:{FIX / 'manifest-validation.xml'}",
+                "--manifest", str(file), "--today", "2026-12-12",
+                "--summary-out", str(summary),
+            ], capture_output=True, text=True)
+            self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
+            self.assertEqual(result.stderr, "")
+            self.assertTrue(json.loads(result.stdout)["quarantine_problems"])
+            output = summary.read_text()
+        for message in messages:
+            self.assertIn(message, output)
+        return output
+
+    def entry(self, test="suite::case", expires="2027-01-01"):
+        return {"test": test, "owner": "qa", "reason": "synthetic", "expires": expires}
+
+    def test_invalid_dates_remain_blocking(self):
+        for expires in ("2026-13-40", "TBD", "invalid-but-before-today", 17, False):
+            with self.subTest(expires=expires):
+                self.check_cli({"quarantine": [self.entry(expires=expires)]},
+                               "invalid expires", "- `suite::case`")
+
+    def test_duplicate_entries_do_not_suppress_failure(self):
+        entry = self.entry()
+        self.check_cli({"quarantine": [entry, entry]},
+                       "duplicate quarantine entry", "- `suite::case`")
+
+    def test_malformed_entries_are_reported_and_valid_entries_still_work(self):
+        summary = self.check_cli({"quarantine": [
+            {}, "not an entry", self.entry(test=[]), self.entry(test="suite::case_extra"),
+        ]}, "missing or invalid test", "expected an object", "- `suite::case`")
+        self.assertIn("- `suite::case_extra` — owner qa", summary)
+
+    def test_problem_on_similar_test_does_not_invalidate_another_entry(self):
+        summary = self.check_cli({"quarantine": [
+            self.entry(), self.entry(test="suite::case_extra", expires="TBD"),
+        ]}, "suite::case_extra: invalid expires", "- `suite::case_extra`")
+        self.assertIn("- `suite::case` — owner qa", summary)
+
+    def test_non_list_quarantine_is_reported(self):
+        self.check_cli({"quarantine": None}, "quarantine must be a list")
+
 
 class TestSummary(unittest.TestCase):
     def test_summary_sections(self):

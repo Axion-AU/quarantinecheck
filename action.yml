@@ -1,8 +1,6 @@
 name: QuarantineCheck
 description: >-
-  Prove which tests are flaky (pass + fail on the same commit), quarantine
-  them with an owner, reason and expiry, and block merges only on real
-  failures. Runs entirely in your CI — no test data is uploaded.
+  Flag flaky tests in JUnit reports and apply expiring quarantines with named owners. No report uploads by this action.
 author: Axion Ventures
 branding:
   icon: shield

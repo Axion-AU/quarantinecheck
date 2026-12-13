@@ -161,10 +161,9 @@ MIT licence and with how we want to do business. The `private` and
 accepted so existing workflows keep working, but they are deprecated,
 ignored as gates, and can simply be deleted.
 
-Hosted flaky-test platforms charge roughly US$20/committer/month or
-US$99+/month by test volume and require uploading your test data.
-QuarantineCheck uploads nothing, is free to use, and support — if you want
-it — is flat per organisation.
+The checker reads test reports in your CI without uploading them. The full
+feature set is free whether you buy support or not. If you'd like help with
+your setup, [enquire about optional paid support](https://axionventures.com.au/quarantine-check#next-step-heading).
 
 ## What it doesn't do
 

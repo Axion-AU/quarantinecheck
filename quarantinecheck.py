@@ -34,7 +34,10 @@ def parse_junit(path, sha, run_id):
     root = ET.parse(path).getroot()
     out = []
     for tc in root.iter("testcase"):
-        name = f"{tc.get('classname','')}::{tc.get('name','')}"
+        classname = tc.get("classname")
+        name = tc.get("name", "")
+        if classname:
+            name = f"{classname}::{name}"
         # Prior attempts come first so the final outcome stays the latest record.
         for child in tc:
             if child.tag in RETRY_FAILURE_TAGS:

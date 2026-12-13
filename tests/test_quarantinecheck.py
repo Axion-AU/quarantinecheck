@@ -321,10 +321,19 @@ class TestRunnerFixtures(unittest.TestCase):
 
     def test_missing_classname_keeps_the_test_name(self):
         got = self.statuses("no-classname.xml")
-        # Current contract: the parser joins whatever attributes it has, so an
-        # omitted classname yields "::name". Pinned here so changing that join
-        # is a deliberate decision rather than an accident.
-        self.assertEqual(got, {"::renders_without_classname": "pass"})
+        self.assertEqual(got, {"renders_without_classname": "pass"})
+
+    def test_empty_classname_uses_bare_name(self):
+        self.assertEqual(self.statuses("empty-classname.xml"),
+                         {"renders": "fail", "suite::renders": "fail"})
+
+    def test_bare_name_quarantines_only_the_unqualified_failure(self):
+        records = parse_junit(FIX / "empty-classname.xml", "sha-1", "r1")
+        manifest = {"quarantine": [{"test": "renders", "owner": "web-team",
+                                    "reason": "tracked in #1", "expires": "2027-01-01"}]}
+        res = evaluate(records, manifest, today="2026-12-12")
+        self.assertEqual(res["suppressed_quarantined_failures"], ["renders"])
+        self.assertEqual(res["blocking_failures"], ["suite::renders"])
 
     def test_runner_fixtures_flow_through_the_gate(self):
         r = parse_junit(FIX / "pytest.xml", "sha-1", "r1")

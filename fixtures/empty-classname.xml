@@ -1,0 +1,4 @@
+<testsuite name="synthetic" tests="2" failures="2">
+  <testcase classname="" name="renders"><failure/></testcase>
+  <testcase classname="suite" name="renders"><failure/></testcase>
+</testsuite>

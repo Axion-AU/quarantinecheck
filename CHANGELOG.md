@@ -2,6 +2,9 @@
 
 ## v0.1.0 — unreleased
 
+- JUnit tests with a missing or empty `classname` now use the bare test
+  name. Update existing `::name` entries in `quarantine.json` to `name`.
+  Qualified IDs such as `suite::name` are unchanged.
 - Initial release: same-commit pass/fail evidence for flaky tests from
   JUnit XML, a quarantine manifest requiring an owner, reason and expiry
   date for every entry, and a Markdown job summary showing proven flakes,

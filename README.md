@@ -77,6 +77,10 @@ quarantine problems, entries expiring within 14 days, and removal candidates
 To *prove* flakiness you need at least two outcomes for the same commit —
 e.g. a retry step, a rerun of failed jobs, or a nightly job feeding several
 runs into `runs:`. A single run can report the latest result and manifest expiry, but it cannot prove flakiness.
+The exception is a runner that records retries inside one JUnit file (Maven
+Surefire's `<flakyFailure>`/`<flakyError>`/`<rerunFailure>`/`<rerunError>`):
+each of those elements counts as a failed attempt on the same commit, so a test
+that failed and then passed on retry is proven flaky from that file alone.
 
 ## Inputs and outputs
 

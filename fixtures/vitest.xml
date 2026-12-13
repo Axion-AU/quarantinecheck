@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Synthetic: what vitest's junit reporter writes. The classname carries the
+     describe path with ` &gt; ` separators, and skipped cases carry a bare
+     <skipped/>. No real project names. -->
+<testsuites name="vitest tests" tests="3" failures="1" errors="0" time="1.234">
+  <testsuite name="src/cart.test.ts" tests="3" failures="1" errors="0" skipped="1" time="1.234">
+    <testcase classname="src/cart.test.ts &gt; Cart" name="adds an item" time="0.010" />
+    <testcase classname="src/cart.test.ts &gt; Cart" name="removes an item" time="0.012">
+      <failure message="expected 1 to be 0">AssertionError: expected 1 to be 0</failure>
+    </testcase>
+    <testcase classname="src/cart.test.ts &gt; Cart" name="applies a coupon" time="0">
+      <skipped />
+    </testcase>
+  </testsuite>
+</testsuites>

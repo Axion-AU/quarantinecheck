@@ -276,5 +276,68 @@ class TestRetryElements(unittest.TestCase):
         self.assertEqual(len(records()), 9)
 
 
+class TestRunnerFixtures(unittest.TestCase):
+    """Real runners emit different JUnit shapes. These fixtures are synthetic but
+    mirror what each runner actually writes, so a parser change that breaks one
+    runner is caught here instead of in someone's CI."""
+
+    def statuses(self, fixture, sha="sha-1", run="r1"):
+        return {r["test"]: r["status"] for r in parse_junit(FIX / fixture, sha, run)}
+
+    def test_pytest_nested_testsuites_and_parametrized_ids(self):
+        got = self.statuses("pytest.xml")
+        self.assertEqual(len(got), 5, got)
+        self.assertEqual(got["tests.test_api::test_health"], "pass")
+        self.assertEqual(got["tests.test_api::test_parametrize[one]"], "pass")
+        self.assertEqual(got["tests.test_api::test_parametrize[two]"], "fail")
+        # A skip is neither a pass nor a failure.
+        self.assertEqual(got["tests.test_api::test_skipped_platform"], "skip")
+        # pytest reports a broken fixture as <error>, which must block like a
+        # failure rather than slip through as a pass.
+        self.assertEqual(got["tests.test_api::test_fixture_error"], "fail")
+
+    def test_vitest_keeps_the_describe_path_in_the_name(self):
+        got = self.statuses("vitest.xml")
+        self.assertEqual(got["src/cart.test.ts > Cart::adds an item"], "pass")
+        self.assertEqual(got["src/cart.test.ts > Cart::removes an item"], "fail")
+        self.assertEqual(got["src/cart.test.ts > Cart::applies a coupon"], "skip")
+
+    def test_playwright_classname_and_name_both_survive(self):
+        got = self.statuses("playwright.xml")
+        self.assertEqual(len(got), 3, got)
+        self.assertEqual(
+            got["chromium checkout.spec.ts pays with a card::pays with a card"], "pass")
+        self.assertEqual(
+            got["chromium checkout.spec.ts rejects an expired card::rejects an expired card"],
+            "fail")
+        self.assertEqual(
+            got["chromium checkout.spec.ts retries three times::retries three times"], "skip")
+
+    def test_go_junit_report_subtests_and_cdata(self):
+        got = self.statuses("go-junit-report.xml")
+        self.assertEqual(got["internal/queue::TestPush"], "pass")
+        self.assertEqual(got["internal/queue::TestPush/overflow"], "fail")
+        self.assertEqual(got["internal/queue::TestDrain"], "skip")
+
+    def test_missing_classname_keeps_the_test_name(self):
+        got = self.statuses("no-classname.xml")
+        # Current contract: the parser joins whatever attributes it has, so an
+        # omitted classname yields "::name". Pinned here so changing that join
+        # is a deliberate decision rather than an accident.
+        self.assertEqual(got, {"::renders_without_classname": "pass"})
+
+    def test_runner_fixtures_flow_through_the_gate(self):
+        r = parse_junit(FIX / "pytest.xml", "sha-1", "r1")
+        manifest = {"quarantine": [{"test": "tests.test_api::test_parametrize[two]",
+                                    "owner": "web-team", "reason": "tracked in #1",
+                                    "expires": "2027-01-01"}]}
+        res = evaluate(r, manifest, today="2026-12-12")
+        self.assertEqual(res["suppressed_quarantined_failures"],
+                         ["tests.test_api::test_parametrize[two]"])
+        # The unquarantined failure still blocks, and the skip never does.
+        self.assertEqual(res["blocking_failures"],
+                         ["tests.test_api::test_fixture_error"])
+
+
 if __name__ == "__main__":
     unittest.main()

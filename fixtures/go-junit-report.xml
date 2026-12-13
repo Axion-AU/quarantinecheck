@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Synthetic: go-junit-report output. Package path in classname, subtests as
+     `Test/sub` names, the failure body in CDATA, and a skip carrying a
+     message attribute. No real project names. -->
+<testsuites>
+  <testsuite tests="3" failures="1" skipped="1" time="0.015" name="internal/queue">
+    <properties>
+      <property name="go.version" value="go1.23.4" />
+    </properties>
+    <testcase classname="internal/queue" name="TestPush" time="0.000" />
+    <testcase classname="internal/queue" name="TestPush/overflow" time="0.001">
+      <failure message="Failed" type=""><![CDATA[--- FAIL: TestPush/overflow
+    queue_test.go:31: got 9 items, want 8]]></failure>
+    </testcase>
+    <testcase classname="internal/queue" name="TestDrain" time="0.000">
+      <skipped message="skipping in short mode" />
+    </testcase>
+  </testsuite>
+</testsuites>

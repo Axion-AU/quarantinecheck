@@ -53,30 +53,63 @@ def detect(records):
                 "flake_rate": round(len(s) / max(1, len(shas[t])), 3)}
             for t, s in sorted(flakes.items())}
 
+def _index_quarantine(manifest):
+    quarantine, duplicates, problems = {}, set(), []
+    entries = manifest.get("quarantine", [])
+    if not isinstance(entries, list):
+        return quarantine, duplicates, ["quarantine must be a list"]
+    for position, entry in enumerate(entries, 1):
+        if not isinstance(entry, dict):
+            problems.append(f"quarantine entry {position}: expected an object")
+            continue
+        test = entry.get("test")
+        if not isinstance(test, str) or not test.strip():
+            problems.append(f"quarantine entry {position}: missing or invalid test")
+            continue
+        if test in quarantine:
+            problems.append(f"{test}: duplicate quarantine entry at position {position}")
+            duplicates.add(test)
+            continue
+        quarantine[test] = entry
+    return quarantine, duplicates, problems
+
 def evaluate(records, manifest, today=None, warn_days=14):
-    today = today or date.today().isoformat()
+    today = date.fromisoformat(today or date.today().isoformat())
     flakes = detect(records)
-    quarantine = {q["test"]: q for q in manifest.get("quarantine", [])}
-    problems, expiring, suppressed, blocking = [], [], [], []
+    quarantine, invalid, problems = _index_quarantine(manifest)
+    expiring, suppressed, blocking = [], [], []
     for test, q in quarantine.items():
-        for field in ("owner", "reason", "expires"):
+        if test in invalid:
+            continue
+        for field in ("owner", "reason"):
             if not q.get(field):
                 problems.append(f"{test}: quarantine missing {field}")
+                invalid.add(test)
         exp = q.get("expires")
-        if exp and exp < today:
+        if exp is None or exp == "":
+            problems.append(f"{test}: quarantine missing expires")
+            invalid.add(test)
+            continue
+        try:
+            expiry = date.fromisoformat(exp)
+        except (TypeError, ValueError):
+            problems.append(f"{test}: invalid expires date {exp!r}; expected an ISO date")
+            invalid.add(test)
+            continue
+        days = (expiry - today).days
+        if days < 0:
             problems.append(f"{test}: quarantine expired {exp} (owner {q.get('owner','?')})")
-        elif exp:
-            days = (date.fromisoformat(exp) - date.fromisoformat(today)).days
-            if days <= warn_days:
-                expiring.append({"test": test, "expires": exp,
-                                 "owner": q.get("owner", "?"), "days_left": days})
+            invalid.add(test)
+        elif days <= warn_days and test not in invalid:
+            expiring.append({"test": test, "expires": exp,
+                             "owner": q.get("owner", "?"), "days_left": days})
     latest = {}
     for r in records:
         latest[r["test"]] = r["status"]
     for test, status in latest.items():
         if status != "fail":
             continue
-        if test in quarantine and not any(test in p for p in problems):
+        if test in quarantine and test not in invalid:
             suppressed.append(test)
         else:
             blocking.append(test)
@@ -84,7 +117,7 @@ def evaluate(records, manifest, today=None, warn_days=14):
     # and no failure at all (a consistently failing test is a real bug,
     # not a candidate for un-quarantining).
     failed = {r["test"] for r in records if r["status"] == "fail"}
-    healthy = [t for t in quarantine if t not in flakes and t not in failed]
+    healthy = [t for t in quarantine if t not in invalid and t not in flakes and t not in failed]
     return {"flakes": flakes, "blocking_failures": sorted(blocking),
             "suppressed_quarantined_failures": sorted(suppressed),
             "quarantine_problems": problems,
@@ -98,7 +131,7 @@ def _esc(s):
 
 def render_summary(result, manifest=None, supporter_status=None, licence_status=None):
     """Markdown suitable for $GITHUB_STEP_SUMMARY or a PR comment body."""
-    quarantine = {q["test"]: q for q in (manifest or {}).get("quarantine", [])}
+    quarantine, duplicates, _ = _index_quarantine(manifest or {})
     flakes = result["flakes"]
     blocking = result["blocking_failures"]
     suppressed = result["suppressed_quarantined_failures"]
@@ -119,7 +152,7 @@ def render_summary(result, manifest=None, supporter_status=None, licence_status=
         for test, f in flakes.items():
             q = quarantine.get(test)
             qtxt = (f"yes — {q.get('owner','?')}, expires {q.get('expires','?')}"
-                    if q else "no")
+                    if q and test not in duplicates else "no")
             lines.append(f"| `{_esc(test)}` | {f['flake_rate']:.0%} | "
                          f"{f['counts'].get('pass',0)} | {f['counts'].get('fail',0)} | "
                          f"{', '.join(s[:12] for s in f['same_sha_flakes'])} | {_esc(qtxt)} |")

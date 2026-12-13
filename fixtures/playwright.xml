@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Synthetic: Playwright's JUnit reporter. One suite per project/file, the
+     test title repeated in both name and classname, <system-out> on a passing
+     case and a typed <failure> on the timeout. No real project names. -->
+<testsuites id="1712" name="Playwright Tests" tests="3" failures="1" skipped="1" time="12.34">
+  <testsuite id="1" name="chromium &gt; checkout.spec.ts" tests="3" failures="1" skipped="1" time="12.34">
+    <testcase name="pays with a card" classname="chromium checkout.spec.ts pays with a card" time="1.2">
+      <system-out><![CDATA[cart total: 12.00]]></system-out>
+    </testcase>
+    <testcase name="rejects an expired card" classname="chromium checkout.spec.ts rejects an expired card" time="0.9">
+      <failure message="Timed out 5000ms waiting for locator('#pay')" type="TimeoutError">
+        <![CDATA[TimeoutError: locator.click: Timeout 5000ms exceeded]]>
+      </failure>
+    </testcase>
+    <testcase name="retries three times" classname="chromium checkout.spec.ts retries three times" time="0">
+      <skipped />
+    </testcase>
+  </testsuite>
+</testsuites>

@@ -336,6 +336,32 @@ class TestRunnerFixtures(unittest.TestCase):
         self.assertEqual(
             got["chromium checkout.spec.ts retries three times::retries three times"], "skip")
 
+    def test_jest_junit_preserves_file_paths_and_full_names(self):
+        result = parse_junit(FIX / "jest-junit.xml", "sha-jest", "jest-run")
+        self.assertCountEqual(result, [
+            {"test": "tests/unit/cart.test.js::Cart & total loads an empty cart",
+             "sha": "sha-jest", "run": "jest-run", "status": "pass"},
+            {"test": "tests/unit/cart.test.js::Cart & total rejects <empty> input",
+             "sha": "sha-jest", "run": "jest-run", "status": "fail"},
+            {"test": "tests/unit/cart.test.js::Cart & total restores saved items",
+             "sha": "sha-jest", "run": "jest-run", "status": "skip"},
+            {"test": "tests/integration/cart.test.js::Cart & total rejects <empty> input",
+             "sha": "sha-jest", "run": "jest-run", "status": "fail"},
+        ])
+
+    def test_jest_junit_quarantine_matches_only_the_named_file(self):
+        result = parse_junit(FIX / "jest-junit.xml", "sha-jest", "jest-run")
+        quarantined = "tests/unit/cart.test.js::Cart & total rejects <empty> input"
+        manifest = {"quarantine": [{"test": quarantined, "owner": "qa",
+                                    "reason": "synthetic runner fixture",
+                                    "expires": "2027-01-01"}]}
+        evaluated = evaluate(result, manifest, today="2026-12-12")
+        self.assertEqual(evaluated["suppressed_quarantined_failures"], [quarantined])
+        self.assertEqual(evaluated["blocking_failures"],
+                         ["tests/integration/cart.test.js::Cart & total rejects <empty> input"])
+        self.assertEqual(evaluated["flakes"], {})
+        self.assertEqual(evaluated["quarantine_problems"], [])
+
     def test_go_junit_report_subtests_and_cdata(self):
         got = self.statuses("go-junit-report.xml")
         self.assertEqual(got["internal/queue::TestPush"], "pass")

@@ -60,6 +60,9 @@ Or, for a single run's results:
 }
 ```
 
+Use `classname::name` for the test ID. If the JUnit reporter omits
+`classname` or leaves it empty, use just `name` without a leading `::`.
+
 The job summary shows proven flakes, blocking vs suppressed failures,
 quarantine problems, entries expiring within 14 days, and removal candidates
 (quarantined tests with no failures in the runs provided).

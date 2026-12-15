@@ -123,6 +123,30 @@ class TestManifestValidation(unittest.TestCase):
                     self.assertNotIn("Traceback", result.stderr)
                     self.assertEqual(result.stdout, "")
 
+    def test_run_and_junit_input_errors(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            bad_xml = Path(tmp) / "bad.xml"
+            bad_xml.write_text("not xml")
+            missing = str(Path(tmp) / "missing.xml")
+            cases = [
+                (["--run", "not-a-run-spec"], "invalid --run"),
+                (["--run", "aaa:1"], "invalid --run"),
+                (["--run", "aaa::" + str(FIX / "passing.xml")], "invalid --run"),
+                (["--run", f"aaa:1:{missing}"], "invalid JUnit file"),
+                (["--run", f"aaa:1:{bad_xml}"], "invalid JUnit file"),
+                (["--junit", str(bad_xml)], "invalid JUnit file"),
+            ]
+            for args, message in cases:
+                with self.subTest(args=args):
+                    result = subprocess.run([
+                        sys.executable, str(ROOT / "quarantinecheck.py"), *args,
+                    ], capture_output=True, text=True)
+                    self.assertEqual(result.returncode, 3,
+                                     result.stdout + result.stderr)
+                    self.assertIn(message, result.stderr)
+                    self.assertNotIn("Traceback", result.stderr)
+                    self.assertEqual(result.stdout, "")
+
     def test_invalid_dates_remain_blocking(self):
         for expires in ("2026-13-40", "TBD", "invalid-but-before-today", 17, False):
             with self.subTest(expires=expires):

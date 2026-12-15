@@ -375,13 +375,25 @@ def main(argv=None):
                          "(default: $GITHUB_REPOSITORY_OWNER)")
     a = ap.parse_args(argv)
 
-    records = []
+    runs = []
     for spec in a.run:
-        sha, run_id, path = spec.split(":", 2)
-        records += parse_junit(path, sha, run_id)
+        parts = spec.split(":", 2)
+        if len(parts) != 3 or not all(parts):
+            print("QuarantineCheck: invalid --run "
+                  f"{spec!r}; expected sha:run-id:path", file=sys.stderr)
+            return 3
+        runs.append(tuple(parts))
     for pattern in a.junit:
         for i, path in enumerate(sorted(glob.glob(pattern, recursive=True))):
-            records += parse_junit(path, a.sha, f"junit-{i}")
+            runs.append((a.sha, f"junit-{i}", path))
+    records = []
+    for sha, run_id, path in runs:
+        try:
+            records += parse_junit(path, sha, run_id)
+        except (OSError, ET.ParseError) as exc:
+            print(f"QuarantineCheck: invalid JUnit file {path}: {exc}",
+                  file=sys.stderr)
+            return 3
     if not records:
         print("QuarantineCheck: no test records found (check --run/--junit paths)",
               file=sys.stderr)

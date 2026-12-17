@@ -77,6 +77,13 @@ quarantine problems, entries expiring within 14 days, and removal candidates
 | Jest | `npx jest --ci --reporters=default --reporters=jest-junit` |
 | Go | `go test -json ./... \| go-junit-report > test-results/go.xml` |
 
+For Playwright, the command above is a quick start for a project without custom
+reporters. `--reporter=junit` replaces configured reporters, including any reporter
+that applies quarantine rules. If JUnit is already configured, keep it and run
+`npx playwright test` normally. Otherwise, add JUnit alongside the existing
+reporters in `playwright.config`, or on Playwright 1.63+ use `--add-reporter=junit`.
+[Playwright documents the difference between the flags](https://playwright.dev/docs/test-cli#all-options).
+
 To *prove* flakiness you need at least two outcomes for the same commit —
 e.g. a retry step, a rerun of failed jobs, or a nightly job feeding several
 runs into `runs:`. A single run can report the latest result and manifest expiry, but it cannot prove flakiness.

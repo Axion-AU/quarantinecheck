@@ -138,6 +138,19 @@ def evaluate(records, manifest, today=None, warn_days=14):
             "quarantine_expiring_soon": sorted(expiring, key=lambda e: e["expires"]),
             "quarantine_removal_candidates": sorted(healthy)}
 
+def order_runs(runs):
+    """Return runs oldest first.
+
+    The last record for a test decides whether it blocks, so run order must
+    be chronology. Callers supply runs oldest first. When every run id is a
+    number (GitHub run ids are), sort them so passing them newest first
+    cannot invert the verdict.
+    """
+    runs = list(runs)
+    if runs and all(str(run_id).isdigit() for _, run_id, _ in runs):
+        return sorted(runs, key=lambda run: int(run[1]))
+    return runs
+
 # ------------------------------------------------------------- Markdown summary
 
 def _esc(s):
@@ -343,7 +356,8 @@ def verify_licence(key, org=None, today=None, public_key_hex=None):
 def main(argv=None):
     ap = argparse.ArgumentParser(description="QuarantineCheck flaky-test quarantine gate")
     ap.add_argument("--run", action="append", default=[],
-                    help="sha:run_id:path-to-junit.xml (repeatable)")
+                    help="sha:run_id:path-to-junit.xml (repeatable; oldest first, "
+                         "numeric run ids are ordered automatically)")
     ap.add_argument("--junit", action="append", default=[],
                     help="JUnit XML path or glob (repeatable); tagged with --sha")
     ap.add_argument("--sha", default=os.environ.get("GITHUB_SHA", "unknown"),
@@ -387,7 +401,7 @@ def main(argv=None):
         for i, path in enumerate(sorted(glob.glob(pattern, recursive=True))):
             runs.append((a.sha, f"junit-{i}", path))
     records = []
-    for sha, run_id, path in runs:
+    for sha, run_id, path in order_runs(runs):
         try:
             records += parse_junit(path, sha, run_id)
         except (OSError, ET.ParseError) as exc:

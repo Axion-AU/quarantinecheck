@@ -4,7 +4,7 @@ ROOT = Path(__file__).parent.parent
 sys.path.insert(0, str(ROOT))
 from quarantinecheck import (parse_junit, detect, evaluate, render_summary,
                              ed25519_verify, verify_supporter_key,
-                             verify_licence, main,
+                             verify_licence, main, order_runs,
                              _B, _L, _Q, _scalarmult)
 
 FIX = ROOT / "fixtures"
@@ -419,6 +419,29 @@ class TestRunnerFixtures(unittest.TestCase):
         # The unquarantined failure still blocks, and the skip never does.
         self.assertEqual(res["blocking_failures"],
                          ["tests.test_api::test_fixture_error"])
+
+    def test_numeric_runs_are_ordered_oldest_first(self):
+        runs = [("sha", "12", "newer.xml"), ("sha", "9", "older.xml")]
+        self.assertEqual([run_id for _, run_id, _ in order_runs(runs)], ["9", "12"])
+        # Non-numeric ids keep the caller's order, which is documented oldest first.
+        named = [("sha", "r-new", "newer.xml"), ("sha", "r-old", "older.xml")]
+        self.assertEqual(order_runs(named), named)
+
+    def test_newest_first_run_arguments_cannot_invert_the_verdict(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            failing = Path(tmp) / "failing.xml"
+            passing = Path(tmp) / "passing.xml"
+            failing.write_text(
+                '<testsuite><testcase classname="A" name="t1"><failure/></testcase></testsuite>')
+            passing.write_text('<testsuite><testcase classname="A" name="t1"/></testsuite>')
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                code = main([
+                    "--run", f"sha:2:{passing}",  # newer run given first
+                    "--run", f"sha:1:{failing}",  # older run given second
+                ])
+            self.assertEqual(code, 0, out.getvalue())
+            self.assertEqual(json.loads(out.getvalue())["blocking_failures"], [])
 
 
 if __name__ == "__main__":

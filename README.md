@@ -110,8 +110,8 @@ Outputs: `flakes`, `blocking`, `suppressed`, `quarantine-problems`,
 
 Exit codes: `0` pass, `2` blocking failures / quarantine problems /
 (any-flake mode) proven flakes, `3` usage error (e.g. no test records found).
-Exit codes never depend on a supporter key: a missing, expired or invalid
-key changes nothing.
+With `fail-on: never` the run exits `0` after processing. Exit codes never
+depend on a supporter key: a missing, expired or invalid key changes nothing.
 
 ## PR comments
 
@@ -126,6 +126,8 @@ the security implications before doing that.
 
 ## CLI
 
+The CLI is the whole checker; the Action is a thin wrapper around it.
+
 ```bash
 python3 quarantinecheck.py \
   --run aaa:1:fixtures/run1.xml --run aaa:2:fixtures/run2.xml \
@@ -133,6 +135,22 @@ python3 quarantinecheck.py \
 ./demo.sh   # five scenarios with exit codes
 python3 -m unittest discover -s tests
 ```
+
+| Flag | Default | Meaning |
+|---|---|---|
+| `--run` | — | `sha:run-id:path` JUnit file (repeatable). Runs are ordered oldest first; numeric run ids are ordered automatically. |
+| `--junit` | — | JUnit XML path or glob (repeatable), tagged with `--sha`. |
+| `--sha` | `$GITHUB_SHA` | Commit SHA for `--junit` files. |
+| `--manifest` | none | Quarantine manifest JSON. |
+| `--ledger-out` | — | Write the parsed records and result as JSON here. |
+| `--summary-out` | — | Write the Markdown summary here. |
+| `--outputs-out` | — | Append `key=value` outputs here (e.g. `$GITHUB_OUTPUT`). |
+| `--fail-on` | `blocking` | `blocking`, `any-flake` or `never`. |
+| `--today` | today | Override today's date (`YYYY-MM-DD`) for expiry checks and reproducible runs. |
+| `--private` | false | Deprecated and ignored; private/commercial use is free (MIT). |
+| `--supporter-key` | `$QUARANTINECHECK_SUPPORTER_KEY` | Optional paid-support entitlement; never affects functionality or exit code. |
+| `--licence-key` | — | Deprecated alias for `--supporter-key`. |
+| `--org` | `$GITHUB_REPOSITORY_OWNER` | Org a supporter key should match. |
 
 Python 3.9+, standard library only.
 

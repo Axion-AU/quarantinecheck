@@ -363,13 +363,15 @@ def main(argv=None):
     ap.add_argument("--sha", default=os.environ.get("GITHUB_SHA", "unknown"),
                     help="commit SHA for --junit files (default: $GITHUB_SHA)")
     ap.add_argument("--manifest", default=None, help="quarantine manifest JSON")
-    ap.add_argument("--ledger-out", default=None)
+    ap.add_argument("--ledger-out", default=None,
+                    help="write the parsed records and result as JSON here")
     ap.add_argument("--summary-out", default=None,
                     help="write Markdown summary (job summary / PR comment body) here")
     ap.add_argument("--outputs-out", default=None,
                     help="write key=value outputs here (e.g. $GITHUB_OUTPUT)")
     ap.add_argument("--fail-on", choices=["blocking", "any-flake", "never"],
-                    default="blocking")
+                    default="blocking",
+                    help="exit-code policy: blocking (default), any-flake, or never")
     ap.add_argument("--today", default=None, help="override today's date (YYYY-MM-DD)")
     # Deprecated, accepted for backward compatibility, and deliberately
     # non-blocking: the tool is free MIT for private/commercial use too.

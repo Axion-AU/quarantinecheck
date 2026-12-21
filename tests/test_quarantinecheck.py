@@ -289,6 +289,45 @@ class TestNoLicenceGate(unittest.TestCase):
     def test_no_key_at_all_passes(self):
         self.assertEqual(self.run_cli([]), 0)
 
+class TestFailOnPolicy(unittest.TestCase):
+    """--fail-on contract: blocking (default), any-flake, never."""
+    RUNS = ["--run", "aaa:1:fixtures/run1.xml", "--run", "aaa:2:fixtures/run2.xml",
+            "--run", "bbb:3:fixtures/run3.xml"]
+
+    def run_cli(self, args):
+        import os
+        cwd = os.getcwd()
+        os.chdir(ROOT)
+        try:
+            with contextlib.redirect_stdout(io.StringIO()), \
+                    contextlib.redirect_stderr(io.StringIO()):
+                return main(args)
+        finally:
+            os.chdir(cwd)
+
+    def test_default_blocking_fails_on_unquarantined_flake(self):
+        self.assertEqual(self.run_cli(self.RUNS + ["--today", "2026-12-12"]), 2)
+
+    def test_any_flake_fails_even_when_quarantine_suppresses(self):
+        code = self.run_cli(self.RUNS + ["--manifest", "fixtures/quarantine.json",
+                                          "--today", "2026-12-12",
+                                          "--fail-on", "any-flake"])
+        self.assertEqual(code, 2)
+
+    def test_any_flake_passes_on_clean_run(self):
+        self.assertEqual(self.run_cli(["--junit", "fixtures/passing.xml", "--sha", "aaa",
+                                       "--fail-on", "any-flake"]), 0)
+
+    def test_never_passes_despite_blocking_failure(self):
+        self.assertEqual(self.run_cli(self.RUNS + ["--today", "2026-12-12",
+                                                   "--fail-on", "never"]), 0)
+
+    def test_never_passes_despite_quarantine_problems(self):
+        code = self.run_cli(self.RUNS + ["--manifest", "fixtures/quarantine.json",
+                                         "--today", "2100-01-01",
+                                         "--fail-on", "never"])
+        self.assertEqual(code, 0)
+
 class TestRetryElements(unittest.TestCase):
     """Surefire / Gradle Test Retry style <rerun*>/<flaky*> children record
     earlier failed attempts of the same test in the same run."""
